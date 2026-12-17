@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val initialInputs = prefs.loadInputs("")
+        val initialInputs = prefs.loadSettings()
         setContent {
             val darkTheme = isSystemInDarkTheme()
             val colorScheme = when {

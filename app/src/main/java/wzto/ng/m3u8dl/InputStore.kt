@@ -39,6 +39,18 @@ internal fun SharedPreferences.saveInputs(inputs: SavedInputs) {
         .apply()
 }
 
+internal fun SharedPreferences.saveSettings(threads: Int, requestIntervalMs: Int) {
+    edit()
+        .putInt(KEY_THREADS, threads)
+        .putInt(KEY_REQUEST_INTERVAL_MS, requestIntervalMs)
+        .apply()
+}
+
+internal fun SharedPreferences.loadSettings(): SavedInputs = SavedInputs(
+    threads = loadThreads(""),
+    requestIntervalMs = getInt(KEY_REQUEST_INTERVAL_MS, 0).coerceIn(0, 10000)
+)
+
 internal fun SharedPreferences.saveResume(inputs: SavedInputs) {
     edit()
         .putString(RESUME_PREFIX + KEY_URL, inputs.url)

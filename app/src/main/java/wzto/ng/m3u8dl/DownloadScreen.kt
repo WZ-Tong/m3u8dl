@@ -82,18 +82,23 @@ internal fun DownloadScreen(
     var manualIv by rememberSaveable { mutableStateOf(initialInputs.manualIv) }
     var selectedThreads by rememberSaveable { mutableStateOf(initialInputs.threads.coerceIn(0, 16)) }
     var requestIntervalMs by rememberSaveable { mutableStateOf(initialInputs.requestIntervalMs) }
+    var contentTouched by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(url, headers, fileName, manualKey, manualIv, selectedThreads, requestIntervalMs) {
-        prefs.saveInputs(
-            SavedInputs(
-                url = url,
-                headers = headers,
-                fileName = fileName,
-                manualKey = manualKey,
-                manualIv = manualIv,
-                threads = selectedThreads,
-                requestIntervalMs = requestIntervalMs
+        if (contentTouched) {
+            prefs.saveInputs(
+                SavedInputs(
+                    url = url,
+                    headers = headers,
+                    fileName = fileName,
+                    manualKey = manualKey,
+                    manualIv = manualIv,
+                    threads = selectedThreads,
+                    requestIntervalMs = requestIntervalMs
+                )
             )
-        )
+        } else {
+            prefs.saveSettings(selectedThreads, requestIntervalMs)
+        }
     }
     val busy = state.running || state.parsing || state.segmentDownloadingIndex >= 0
     val enabled = !busy
@@ -126,6 +131,7 @@ internal fun DownloadScreen(
         manualIv = previous.manualIv
         selectedThreads = previous.threads.coerceIn(0, 16)
         requestIntervalMs = previous.requestIntervalMs
+        contentTouched = true
     }
 
     Scaffold(
@@ -149,24 +155,28 @@ internal fun DownloadScreen(
                         description = "从剪贴板导入",
                         enabled = enabled,
                         onClick = {
-                            val text = readClipboardText(context)
-                            if (text.isNullOrBlank()) {
-                                onNotice("剪贴板为空")
+                            val clipboard = readClipboard(context)
+                            if (clipboard.items.isEmpty()) {
+                                onNotice(clipboard.error ?: "剪贴板为空")
                             } else {
-                                val imported = parseClipboardText(text)
-                                if (imported.url == null && imported.headers == null) {
-                                    onNotice("剪贴板中没有可识别的链接或请求头")
+                                val imported = parseClipboardItems(clipboard.items)
+                                val fields = buildList {
+                                    if (imported.url != null) add("链接")
+                                    if (imported.headers != null) add("请求头")
+                                    if (imported.fileName != null) add("文件名")
+                                    if (imported.manualKey != null) add("密钥")
+                                    if (imported.manualIv != null) add("IV")
+                                }
+                                if (fields.isEmpty()) {
+                                    onNotice("已读取剪贴板 ${clipboard.items.size} 项，但未识别到可导入内容")
                                 } else {
                                     imported.url?.let { url = it }
                                     imported.headers?.let { headers = it }
-                                    onNotice(
-                                        when {
-                                            imported.url != null && imported.headers != null ->
-                                                "已从剪贴板导入链接和请求头"
-                                            imported.url != null -> "已从剪贴板导入链接"
-                                            else -> "已从剪贴板导入请求头"
-                                        }
-                                    )
+                                    imported.fileName?.let { fileName = it }
+                                    imported.manualKey?.let { manualKey = it }
+                                    imported.manualIv?.let { manualIv = it }
+                                    contentTouched = true
+                                    onNotice("已从剪贴板导入：${fields.joinToString("、")}")
                                 }
                             }
                         }
@@ -186,7 +196,10 @@ internal fun DownloadScreen(
         ) {
             OutlinedTextField(
                 value = url,
-                onValueChange = { url = it },
+                onValueChange = {
+                    url = it
+                    contentTouched = true
+                },
                 label = { Text("m3u8 链接") },
                 placeholder = { Text("https://example.com/video/index.m3u8") },
                 singleLine = true,
@@ -196,7 +209,10 @@ internal fun DownloadScreen(
             )
             OutlinedTextField(
                 value = headers,
-                onValueChange = { headers = it },
+                onValueChange = {
+                    headers = it
+                    contentTouched = true
+                },
                 label = { Text("请求头（每行一个）") },
                 placeholder = { Text("Referer: https://example.com/\nUser-Agent: Mozilla/5.0 ...\nCookie: ...") },
                 minLines = 4,
@@ -207,7 +223,10 @@ internal fun DownloadScreen(
             )
             OutlinedTextField(
                 value = fileName,
-                onValueChange = { fileName = it },
+                onValueChange = {
+                    fileName = it
+                    contentTouched = true
+                },
                 label = { Text("输出文件名（可选）") },
                 placeholder = { Text("留空自动识别") },
                 singleLine = true,
@@ -254,7 +273,10 @@ internal fun DownloadScreen(
             )
             OutlinedTextField(
                 value = manualKey,
-                onValueChange = { manualKey = it },
+                onValueChange = {
+                    manualKey = it
+                    contentTouched = true
+                },
                 label = { Text("手动密钥（可选）") },
                 singleLine = true,
                 enabled = enabled,
@@ -263,7 +285,10 @@ internal fun DownloadScreen(
             )
             OutlinedTextField(
                 value = manualIv,
-                onValueChange = { manualIv = it },
+                onValueChange = {
+                    manualIv = it
+                    contentTouched = true
+                },
                 label = { Text("手动 IV（可选）") },
                 singleLine = true,
                 enabled = enabled,

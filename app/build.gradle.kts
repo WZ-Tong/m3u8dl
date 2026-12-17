@@ -27,8 +27,8 @@ android {
         applicationId = "wzto.ng.m3u8dl"
         minSdk = 29
         targetSdk = 37
-        versionCode = 21
-        versionName = "1.14.0"
+        versionCode = 25
+        versionName = "1.14.4"
     }
 
     signingConfigs {
